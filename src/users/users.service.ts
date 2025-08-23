@@ -11,16 +11,28 @@ export class UsersService {
   private userSelect = { id: true, name: true, email: true, role: true, createdAt: true, updatedAt: true };
 
   async create(dto: CreateUserDto) {
-    const exists = await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } });
-    if (exists) throw new ConflictException('E-mail já está em uso');
+    const exists = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true },
+    });
+
+    if (exists) {
+      throw new ConflictException('E-mail já está em uso');
+    }
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     return this.prisma.user.create({
-      data: { name: dto.name, email: dto.email, passwordHash },
-      select: this.userSelect,
+      data: {
+        name: dto.name,
+        email: dto.email,
+        passwordHash,
+        role: 'user', // força user por padrão
+      },
+      select: this.userSelect, // nunca retorna senha
     });
   }
+
 
   async findAll(page = 1, pageSize = 20) {
     const skip = (page - 1) * pageSize;
@@ -61,5 +73,17 @@ export class UsersService {
     } catch {
       throw new NotFoundException('Usuário não encontrado');
     }
+  }
+
+  async findByEmail(email: string) {
+  return this.prisma.user.findUnique({ where: { email } });
+  } 
+
+  async updateRole(id: string, role: string) {
+  return this.prisma.user.update({
+      where: { id },
+      data: { role },
+      select: this.userSelect,
+    });
   }
 }
